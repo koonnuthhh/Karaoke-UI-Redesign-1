@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
     features: input.features || [],
     color: input.color || "rgb(150,150,150)",
     display_order: input.display_order ?? null,
+    no_discount: !!input.no_discount,
     blackout_start_date: input.blackout_start_date || undefined,
     blackout_end_date: input.blackout_end_date || undefined,
     blackout_start_time: input.blackout_start_time || undefined,

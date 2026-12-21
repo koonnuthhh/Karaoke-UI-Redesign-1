@@ -416,7 +416,14 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
                           )}
                         </div>
                       </td>
-                      <td className="px-3 sm:px-6 py-2 sm:py-4 text-xs sm:text-sm text-gray-600">฿{room.price_per_half_hour}</td>
+                      <td className="px-3 sm:px-6 py-2 sm:py-4 text-xs sm:text-sm text-gray-600">
+                        ฿{room.price_per_half_hour}
+                        {room.no_discount && (
+                          <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-medium whitespace-nowrap">
+                            No discount
+                          </span>
+                        )}
+                      </td>
                       <td className="px-3 sm:px-6 py-2 sm:py-4 text-xs sm:text-sm">
                         <span className={`px-2 py-1 rounded text-white text-xs font-medium ${room.is_active ? 'bg-green-500' : 'bg-gray-500'}`}>
                           {room.is_active ? 'Active' : 'Inactive'}
@@ -630,6 +637,24 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
                   disabled={!isCreateMode && !isAuthorized}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
                 />
+                <label className="flex items-start gap-2 mt-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={!!formData.no_discount}
+                    onChange={(e) => setFormData({ ...formData, no_discount: e.target.checked })}
+                    disabled={!isCreateMode && !isAuthorized}
+                    className="h-4 w-4 mt-0.5 disabled:cursor-not-allowed"
+                  />
+                  <span>
+                    <span className="block text-xs sm:text-sm font-medium text-gray-700">No discount</span>
+                    <span className="block text-xs text-gray-500">
+                      Charge the full price per 30 min for every slot. No multi-hour discount.
+                      {formData.price_per_half_hour
+                        ? ` (e.g. 3 hrs = ฿${(formData.price_per_half_hour * 6).toLocaleString()})`
+                        : ""}
+                    </span>
+                  </span>
+                </label>
               </div>
               <div>
                 <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Display Order</label>

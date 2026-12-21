@@ -159,7 +159,7 @@ export function BookingModal({ isOpen, onClose, timeSlot, room, scheduleData }: 
 
   const totalDuration = clampedDurationHalfSteps * 30
   const endTime = addMinutes(startTime, totalDuration)
-  const totalPrice = calculatePrice(room.price_per_half_hour, totalDuration)
+  const totalPrice = calculatePrice(room.price_per_half_hour, totalDuration, false, !!room.no_discount)
   const finalPrice = discountAmount > 0 ? promoFinalPrice : totalPrice
 
   // When resuming a pending booking, the clicked slot may be any cell inside the

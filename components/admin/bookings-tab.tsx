@@ -120,7 +120,7 @@ export function BookingsTab({ dataLoading, onRefresh, rooms = [] }: BookingsTabP
     ? Math.min(Math.max(editForm.duration, MIN_DURATION_MINUTES), editMaxDuration)
     : 0
   const editEndTime = editForm ? addMinutesToTime(editForm.startTime, editDuration) : ""
-  const editCalculatedPrice = editForm && editRoom ? calculatePrice(editRoom.price_per_half_hour, editDuration) : 0
+  const editCalculatedPrice = editForm && editRoom ? calculatePrice(editRoom.price_per_half_hour, editDuration, false, !!editRoom.no_discount) : 0
   const editPriceBeforeDiscount = customPrice !== null && customPrice >= 0 ? customPrice : editCalculatedPrice
   const editFinalPrice = discount ? discount.final_price : editPriceBeforeDiscount
 

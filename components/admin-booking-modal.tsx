@@ -150,7 +150,7 @@ export function AdminBookingModal({ isOpen, onClose, timeSlot, room, scheduleDat
         ? Math.min(Math.max(editForm.duration, MIN_DURATION_MINUTES), editMaxDuration)
         : 0
     const editEndTime = editForm ? addMinutesToTime(editForm.startTime, editDuration) : ""
-    const editCalculatedPrice = editForm && editRoom ? calculatePrice(editRoom.price_per_half_hour, editDuration) : 0
+    const editCalculatedPrice = editForm && editRoom ? calculatePrice(editRoom.price_per_half_hour, editDuration, false, !!editRoom.no_discount) : 0
     const editPriceBeforeDiscount = editCustomPrice !== null && editCustomPrice >= 0 ? editCustomPrice : editCalculatedPrice
     const editFinalPrice = editDiscount ? editDiscount.final_price : editPriceBeforeDiscount
 
@@ -417,7 +417,7 @@ export function AdminBookingModal({ isOpen, onClose, timeSlot, room, scheduleDat
     const blackoutWarning = findBlackoutOverlap(room, toDateInputValue(timeSlot.date), startTime, endTime)
     const roomInactive = room.is_active === false
 
-    const calculatedPrice = calculatePrice(room.price_per_half_hour, totalDuration)
+    const calculatedPrice = calculatePrice(room.price_per_half_hour, totalDuration, false, !!room.no_discount)
 
     // Automatically recalculate discount when custom price changes
     useEffect(() => {

@@ -23,7 +23,13 @@ export function generateTimeSlots(startTime: string, endTime: string, slotDurati
   return slots
 }
 
-export function calculatePrice(baseRate: number, duration: number, isPeakTime = false): number {
+// noDiscount: the room's `no_discount` flag - charge baseRate for every 30 min,
+// skipping the per-hour multi-hour discount below.
+export function calculatePrice(baseRate: number, duration: number, isPeakTime = false, noDiscount = false): number {
+  if (noDiscount) {
+    const flatTotal = baseRate * (duration / 30)
+    return isPeakTime ? flatTotal * 1.5 : flatTotal
+  }
   let hours = duration / 60
   const decrementPerHour = 10
   const basePrice = baseRate * 2
