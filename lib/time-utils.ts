@@ -23,13 +23,99 @@ export function generateTimeSlots(startTime: string, endTime: string, slotDurati
   return slots
 }
 
-// noDiscount: the room's `no_discount` flag - charge baseRate for every 30 min,
-// skipping the per-hour multi-hour discount below.
-export function calculatePrice(baseRate: number, duration: number, isPeakTime = false, noDiscount = false): number {
-  if (noDiscount) {
-    const flatTotal = baseRate * (duration / 30)
-    return isPeakTime ? flatTotal * 1.5 : flatTotal
+// The discounted hourly rate for a booking whose discount tier is `hours` (whole
+// hours, after calculatePrice has taken off any odd half hour). Same tiers as
+// calculatePrice below - keep the two in step.
+function tieredHourlyRate(basePrice: number, hours: number): number {
+  const decrementPerHour = 10
+  if (hours <= 1) return basePrice
+  if (hours <= 2) return basePrice - decrementPerHour * 1
+  if (hours <= 3) return basePrice - decrementPerHour * 2
+  return basePrice - decrementPerHour * 3
+}
+
+export type NoDiscountRoom = Pick<
+  Room,
+  | "price_per_half_hour"
+  | "no_discount"
+  | "no_discount_price"
+  | "no_discount_start_date"
+  | "no_discount_end_date"
+  | "no_discount_start_time"
+  | "no_discount_end_time"
+  | "no_discount_days"
+>
+
+// Whether the 30-min slot starting at `slotMinutes` (business minutes, see
+// toBusinessMinutes) on business date `date` falls in the room's no-discount window.
+// Every part of the window is optional: no dates = every date, no times = all day,
+// no days = every weekday. The weekday is the booking's business date's, so a slot
+// after midnight still counts as part of the day the booking started on.
+export function isNoDiscountSlot(room: NoDiscountRoom, date: string, slotMinutes: number): boolean {
+  if (!room.no_discount) return false
+
+  const day = (date || "").slice(0, 10)
+  if (room.no_discount_start_date && day < room.no_discount_start_date.slice(0, 10)) return false
+  if (room.no_discount_end_date && day > room.no_discount_end_date.slice(0, 10)) return false
+
+  if (room.no_discount_days && room.no_discount_days.length > 0) {
+    const [year, month, dayOfMonth] = day.split("-").map(Number)
+    const weekday = new Date(year, month - 1, dayOfMonth).getDay()
+    if (!room.no_discount_days.includes(weekday)) return false
   }
+
+  if (room.no_discount_start_time && room.no_discount_end_time) {
+    const start = toBusinessMinutes(room.no_discount_start_time.slice(0, 5))
+    let end = toBusinessMinutes(room.no_discount_end_time.slice(0, 5))
+    if (end <= start) end += 1440 // Overnight window
+    return slotMinutes >= start && slotMinutes < end
+  }
+
+  return true
+}
+
+// Price of a booking in `room`, honouring the room's no-discount window.
+//
+// Slots inside the window cost no_discount_price (or the normal price_per_half_hour
+// when that is blank) each, with no discount. Slots outside it are charged like
+// calculatePrice, but the discount tier comes from the WHOLE booking's length.
+// Example: normal ฿100, no-discount ฿75 for 12:00-17:00, booking 16:00-18:00:
+//   16:00-17:00 -> 2 × 75 = 150
+//   17:00-18:00 -> 1 hr at the 2-hr tier rate (200 - 10) = 190
+//   total 340
+// With no slot in the window this returns exactly calculatePrice(...).
+export function calculateRoomPrice(
+  room: NoDiscountRoom,
+  date: string,
+  startTime: string,
+  duration: number,
+  isPeakTime = false,
+): number {
+  const baseRate = room.price_per_half_hour
+  if (!room.no_discount || !startTime) return calculatePrice(baseRate, duration, isPeakTime)
+
+  const totalSlots = Math.round(duration / 30)
+  const start = toBusinessMinutes(startTime)
+  let insideSlots = 0
+  for (let i = 0; i < totalSlots; i++) {
+    if (isNoDiscountSlot(room, date, start + i * 30)) insideSlots++
+  }
+  if (insideSlots === 0) return calculatePrice(baseRate, duration, isPeakTime)
+
+  const noDiscountRate = room.no_discount_price ?? baseRate
+  const outsideSlots = totalSlots - insideSlots
+  const hourlyRate = tieredHourlyRate(baseRate * 2, Math.floor(totalSlots / 2))
+  // As in calculatePrice, an odd half hour is charged at the full half-hour rate.
+  const outsideTotal =
+    outsideSlots % 2 === 1
+      ? baseRate + (hourlyRate * (outsideSlots - 1)) / 2
+      : (hourlyRate * outsideSlots) / 2
+
+  const total = insideSlots * noDiscountRate + outsideTotal
+  return isPeakTime ? total * 1.5 : total
+}
+
+export function calculatePrice(baseRate: number, duration: number, isPeakTime = false): number {
   let hours = duration / 60
   const decrementPerHour = 10
   const basePrice = baseRate * 2

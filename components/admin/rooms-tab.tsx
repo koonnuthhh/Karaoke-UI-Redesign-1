@@ -160,6 +160,28 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
     return null
   }
 
+  // The no-discount window is checked only when it is switched on. Dates may be
+  // open-ended on either side, but a daily time window needs both ends.
+  const validateNoDiscountFields = (data: Partial<Room>): string | null => {
+    if (!data.no_discount) return null
+    if (data.no_discount_price !== null && data.no_discount_price !== undefined) {
+      if (isNaN(data.no_discount_price) || data.no_discount_price < 0) {
+        return "No-discount price must be 0 or more"
+      }
+    }
+    if (!!data.no_discount_start_time !== !!data.no_discount_end_time) {
+      return "No-discount start and end time must both be set (or both left blank)"
+    }
+    if (
+      data.no_discount_start_date &&
+      data.no_discount_end_date &&
+      data.no_discount_end_date < data.no_discount_start_date
+    ) {
+      return "No-discount end date must be on or after the start date"
+    }
+    return null
+  }
+
   const clearBlackout = () => {
     setFormData({
       ...formData,
@@ -181,7 +203,7 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
         return
       }
 
-      const blackoutError = validateBlackoutFields(formData)
+      const blackoutError = validateBlackoutFields(formData) || validateNoDiscountFields(formData)
       if (blackoutError) {
         setError(blackoutError)
         return
@@ -232,7 +254,7 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
         return
       }
 
-      const blackoutError = validateBlackoutFields(formData)
+      const blackoutError = validateBlackoutFields(formData) || validateNoDiscountFields(formData)
       if (blackoutError) {
         setError(blackoutError)
         return
@@ -419,9 +441,12 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
                       <td className="px-3 sm:px-6 py-2 sm:py-4 text-xs sm:text-sm text-gray-600">
                         ฿{room.price_per_half_hour}
                         {room.no_discount && (
-                          <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] sm:text-xs font-medium whitespace-nowrap">
-                            No discount
-                          </span>
+                          <div className="text-xs text-amber-700 mt-1 whitespace-nowrap">
+                            No discount: ฿{room.no_discount_price ?? room.price_per_half_hour}
+                            {room.no_discount_start_time && room.no_discount_end_time && (
+                              <> ({room.no_discount_start_time.slice(0, 5)}–{room.no_discount_end_time.slice(0, 5)})</>
+                            )}
+                          </div>
                         )}
                       </td>
                       <td className="px-3 sm:px-6 py-2 sm:py-4 text-xs sm:text-sm">
@@ -637,7 +662,9 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
                   disabled={!isCreateMode && !isAuthorized}
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
                 />
-                <label className="flex items-start gap-2 mt-2 cursor-pointer">
+              </div>
+              <div className="border-t pt-3 sm:pt-4">
+                <label className="flex items-start gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={!!formData.no_discount}
@@ -646,15 +673,111 @@ export function RoomsTab({ rooms, dataLoading, adminCredential, onRefresh }: Roo
                     className="h-4 w-4 mt-0.5 disabled:cursor-not-allowed"
                   />
                   <span>
-                    <span className="block text-xs sm:text-sm font-medium text-gray-700">No discount</span>
+                    <span className="block text-xs sm:text-sm font-medium text-gray-700">No-discount pricing (optional)</span>
                     <span className="block text-xs text-gray-500">
-                      Charge the full price per 30 min for every slot. No multi-hour discount.
-                      {formData.price_per_half_hour
-                        ? ` (e.g. 3 hrs = ฿${(formData.price_per_half_hour * 6).toLocaleString()})`
-                        : ""}
+                      During this window each 30 min costs the no-discount price, with no multi-hour discount.
+                      Hours outside it keep the normal price and discount.
                     </span>
                   </span>
                 </label>
+                {formData.no_discount && (
+                  <div className="space-y-3 mt-3 pl-6">
+                    <div>
+                      <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">No-discount price per 30 min</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={formData.no_discount_price ?? ""}
+                        onChange={(e) =>
+                          setFormData({ ...formData, no_discount_price: e.target.value === "" ? null : parseFloat(e.target.value) })
+                        }
+                        disabled={!isCreateMode && !isAuthorized}
+                        placeholder={formData.price_per_half_hour ? `Blank = ${formData.price_per_half_hour}` : "e.g. 75"}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-0.5">Start Date</label>
+                        <input
+                          type="date"
+                          value={formData.no_discount_start_date || ""}
+                          onChange={(e) => setFormData({ ...formData, no_discount_start_date: e.target.value || null })}
+                          disabled={!isCreateMode && !isAuthorized}
+                          className="w-full px-2 sm:px-3 py-1 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-0.5">End Date</label>
+                        <input
+                          type="date"
+                          value={formData.no_discount_end_date || ""}
+                          onChange={(e) => setFormData({ ...formData, no_discount_end_date: e.target.value || null })}
+                          disabled={!isCreateMode && !isAuthorized}
+                          className="w-full px-2 sm:px-3 py-1 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-0.5">Start Time (daily)</label>
+                        <TimeSelect
+                          value={formData.no_discount_start_time || ""}
+                          onChange={(time) => setFormData({ ...formData, no_discount_start_time: time || null })}
+                          disabled={!isCreateMode && !isAuthorized}
+                          allowClear
+                          className="w-full"
+                          selectClassName="flex-1 min-w-0 px-2 sm:px-3 py-1 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-0.5">End Time (daily)</label>
+                        <TimeSelect
+                          value={formData.no_discount_end_time || ""}
+                          onChange={(time) => setFormData({ ...formData, no_discount_end_time: time || null })}
+                          disabled={!isCreateMode && !isAuthorized}
+                          allowClear
+                          className="w-full"
+                          selectClassName="flex-1 min-w-0 px-2 sm:px-3 py-1 sm:py-2 text-xs sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Active Days</label>
+                      <p className="text-xs text-gray-500 mb-2">
+                        Leave all unchecked to apply every day. Blank dates or times mean no limit.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, dayIndex) => {
+                          const selectedDays = formData.no_discount_days || []
+                          const isChecked = selectedDays.includes(dayIndex)
+                          return (
+                            <label
+                              key={dayIndex}
+                              className={`flex items-center gap-1 px-2 py-1 text-xs rounded-md border cursor-pointer ${
+                                isChecked ? "bg-purple-50 border-purple-400 text-purple-700" : "border-gray-300 text-gray-700"
+                              } ${!isCreateMode && !isAuthorized ? "opacity-50 cursor-not-allowed" : ""}`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) => {
+                                  const newDays = e.target.checked
+                                    ? [...selectedDays, dayIndex].sort((a, b) => a - b)
+                                    : selectedDays.filter((d) => d !== dayIndex)
+                                  setFormData({ ...formData, no_discount_days: newDays })
+                                }}
+                                disabled={!isCreateMode && !isAuthorized}
+                                className="w-3 h-3 rounded border-gray-300 text-purple-600 focus:ring-purple-500 disabled:cursor-not-allowed"
+                              />
+                              {label}
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-1">Display Order</label>

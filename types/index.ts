@@ -8,9 +8,18 @@ export interface Room {
   // Controls column order in the schedule grid (ascending); rooms with no
   // value (or equal values) fall back to alphabetical by room_name.
   display_order?: number | null
-  // When true, price is a flat price_per_half_hour × slots, with no multi-hour
-  // discount (see calculatePrice in lib/time-utils.ts).
+  // No-discount pricing window (see calculateRoomPrice in lib/time-utils.ts). When
+  // no_discount is on, every 30-min slot inside the window costs no_discount_price
+  // (falls back to price_per_half_hour when blank) with no multi-hour discount.
+  // The window works like a Promotion's: optional date range, optional DAILY time
+  // window, optional weekdays (0=Sunday..6=Saturday); anything blank = no limit.
   no_discount?: boolean | null
+  no_discount_price?: number | null
+  no_discount_start_date?: string | null
+  no_discount_end_date?: string | null
+  no_discount_start_time?: string | null
+  no_discount_end_time?: string | null
+  no_discount_days?: number[] | null
   // Temporary scheduled unavailability (e.g. maintenance), separate from is_active.
   // blackout_start_time/end_time is a DAILY recurring window (like Promotion's
   // start_time/end_time), applied on every date within the start/end date range.

@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { X, Plus, Minus } from "lucide-react"
 import { siteConfig } from "../config/site-config"
 import type { TimeSlot, Room, ScheduleData, BookingRequest } from "../types"
-import { calculatePrice, formatDuration, isTimeSlotAvailable, findOverlappingBooking, freeMinutesFrom, findBlackoutOverlap, getEffectiveCloseTime, type BookedRange } from "../lib/time-utils"
+import { calculateRoomPrice, formatDuration, isTimeSlotAvailable, findOverlappingBooking, freeMinutesFrom, findBlackoutOverlap, getEffectiveCloseTime, type BookedRange } from "../lib/time-utils"
 import { LoadingSpinner } from "../components/ui/loading-spinner"
 import { AlertModal } from "./AlertModal"
 import { PromoInput } from "./promo-input"
@@ -150,7 +150,7 @@ export function AdminBookingModal({ isOpen, onClose, timeSlot, room, scheduleDat
         ? Math.min(Math.max(editForm.duration, MIN_DURATION_MINUTES), editMaxDuration)
         : 0
     const editEndTime = editForm ? addMinutesToTime(editForm.startTime, editDuration) : ""
-    const editCalculatedPrice = editForm && editRoom ? calculatePrice(editRoom.price_per_half_hour, editDuration, false, !!editRoom.no_discount) : 0
+    const editCalculatedPrice = editForm && editRoom ? calculateRoomPrice(editRoom, editForm.date, editForm.startTime, editDuration) : 0
     const editPriceBeforeDiscount = editCustomPrice !== null && editCustomPrice >= 0 ? editCustomPrice : editCalculatedPrice
     const editFinalPrice = editDiscount ? editDiscount.final_price : editPriceBeforeDiscount
 
@@ -417,7 +417,7 @@ export function AdminBookingModal({ isOpen, onClose, timeSlot, room, scheduleDat
     const blackoutWarning = findBlackoutOverlap(room, toDateInputValue(timeSlot.date), startTime, endTime)
     const roomInactive = room.is_active === false
 
-    const calculatedPrice = calculatePrice(room.price_per_half_hour, totalDuration, false, !!room.no_discount)
+    const calculatedPrice = calculateRoomPrice(room, toDateInputValue(timeSlot.date), startTime, totalDuration)
 
     // Automatically recalculate discount when custom price changes
     useEffect(() => {

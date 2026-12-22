@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react"
 import { X, Upload, Check, AlertCircle, Loader2, Minus, Plus, Calendar, Clock } from "lucide-react"
 import { siteConfig } from "../config/site-config"
 import type { TimeSlot, Room, ScheduleData } from "../types"
-import { calculatePrice, formatDuration, isTimeSlotAvailable, getEffectiveCloseTime, CUSTOMER_MIN_DURATION_MINUTES } from "../lib/time-utils"
+import { calculateRoomPrice, formatDuration, isTimeSlotAvailable, getEffectiveCloseTime, CUSTOMER_MIN_DURATION_MINUTES } from "../lib/time-utils"
 import { LoadingSpinner } from "./ui/loading-spinner"
 import { PromoInput } from "./promo-input"
 import promptpay from "promptpay-qr"
@@ -159,7 +159,7 @@ export function BookingModal({ isOpen, onClose, timeSlot, room, scheduleData }: 
 
   const totalDuration = clampedDurationHalfSteps * 30
   const endTime = addMinutes(startTime, totalDuration)
-  const totalPrice = calculatePrice(room.price_per_half_hour, totalDuration, false, !!room.no_discount)
+  const totalPrice = calculateRoomPrice(room, scheduleData.date, startTime, totalDuration)
   const finalPrice = discountAmount > 0 ? promoFinalPrice : totalPrice
 
   // When resuming a pending booking, the clicked slot may be any cell inside the

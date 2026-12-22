@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { Calendar, ChevronLeft, ChevronRight, RefreshCw, Eye, Pencil, X, AlertCircle, Plus, Minus } from "lucide-react"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { PromoInput } from "@/components/promo-input"
-import { calculatePrice, formatDuration, generateTimeSlots, findOverlappingBooking, freeMinutesFrom, findBlackoutOverlap, getEffectiveCloseTime, type BookedRange } from "@/lib/time-utils"
+import { calculateRoomPrice, formatDuration, generateTimeSlots, findOverlappingBooking, freeMinutesFrom, findBlackoutOverlap, getEffectiveCloseTime, type BookedRange } from "@/lib/time-utils"
 import { getAdminUser } from "@/lib/admin-service"
 import { siteConfig } from "@/config/site-config"
 import type { TimeSlot, Room } from "@/types"
@@ -97,7 +97,7 @@ export function BookingsTab({ dataLoading, onRefresh, rooms = [] }: BookingsTabP
   }, [selectedDate])
 
   // Live price calculation for the booking currently being edited, same
-  // formula (`calculatePrice`) and promo-reapply pattern as AdminBookingModal
+  // formula (`calculateRoomPrice`) and promo-reapply pattern as AdminBookingModal
   // uses when creating a booking.
   const editRoom = editForm ? rooms.find((r) => r.room_id === editForm.roomId) : undefined
 
@@ -120,7 +120,7 @@ export function BookingsTab({ dataLoading, onRefresh, rooms = [] }: BookingsTabP
     ? Math.min(Math.max(editForm.duration, MIN_DURATION_MINUTES), editMaxDuration)
     : 0
   const editEndTime = editForm ? addMinutesToTime(editForm.startTime, editDuration) : ""
-  const editCalculatedPrice = editForm && editRoom ? calculatePrice(editRoom.price_per_half_hour, editDuration, false, !!editRoom.no_discount) : 0
+  const editCalculatedPrice = editForm && editRoom ? calculateRoomPrice(editRoom, editForm.date, editForm.startTime, editDuration) : 0
   const editPriceBeforeDiscount = customPrice !== null && customPrice >= 0 ? customPrice : editCalculatedPrice
   const editFinalPrice = discount ? discount.final_price : editPriceBeforeDiscount
 
